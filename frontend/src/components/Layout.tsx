@@ -355,15 +355,22 @@ const DraggableChatWidget = ({ onClose }: DraggableChatWidgetProps) => {
   const [position, setPosition] = useState({ x: 24, y: 24 });
   const [size, setSize] = useState({ width: 384, height: 600 });
   const [isMinimized, setIsMinimized] = useState(false);
+  const [isMaximized, setIsMaximized] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [isResizing, setIsResizing] = useState(false);
 
   const dragOffset = useRef({ x: 0, y: 0 });
   const resizeStart = useRef({ width: 0, height: 0, mouseX: 0, mouseY: 0 });
+  const previousRect = useRef({
+    position: { x: 24, y: 24 },
+    size: { width: 384, height: 600 },
+    isMinimized: false,
+  });
   const widgetRef = useRef<HTMLDivElement>(null);
 
   // Handle drag start
   const handleDragStart = (e: React.MouseEvent) => {
+    if (isMaximized) return;
     if ((e.target as HTMLElement).closest(".chat-resize-handle")) return;
     setIsDragging(true);
     dragOffset.current = {
@@ -417,6 +424,7 @@ const DraggableChatWidget = ({ onClose }: DraggableChatWidgetProps) => {
 
   // Handle resize start
   const handleResizeStart = (e: React.MouseEvent) => {
+    if (isMaximized) return;
     e.stopPropagation();
     setIsResizing(true);
     resizeStart.current = {
@@ -429,6 +437,49 @@ const DraggableChatWidget = ({ onClose }: DraggableChatWidgetProps) => {
 
   const toggleMinimize = () => {
     setIsMinimized(!isMinimized);
+  };
+
+  const toggleMaximize = () => {
+    if (isMaximized) {
+      setPosition(previousRect.current.position);
+      setSize(previousRect.current.size);
+      setIsMinimized(previousRect.current.isMinimized);
+      setIsMaximized(false);
+      return;
+    }
+
+    previousRect.current = {
+      position,
+      size,
+      isMinimized,
+    };
+
+    setIsMinimized(false);
+    setPosition({ x: 16, y: 16 });
+    setSize({
+      width: Math.max(320, window.innerWidth - 32),
+      height: Math.max(400, window.innerHeight - 32),
+    });
+    setIsMaximized(true);
+  };
+
+  useEffect(() => {
+    if (!isMaximized) return;
+
+    const handleResize = () => {
+      setPosition({ x: 16, y: 16 });
+      setSize({
+        width: Math.max(320, window.innerWidth - 32),
+        height: Math.max(400, window.innerHeight - 32),
+      });
+    };
+
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, [isMaximized]);
+
+  const preventHeaderDrag = (e: React.MouseEvent) => {
+    e.stopPropagation();
   };
 
   return (
@@ -469,6 +520,7 @@ const DraggableChatWidget = ({ onClose }: DraggableChatWidgetProps) => {
           <div className="flex items-center gap-1">
             <button
               onClick={toggleMinimize}
+              onMouseDown={preventHeaderDrag}
               className="p-1.5 hover:bg-white/20 rounded-lg transition-colors"
               title={isMinimized ? "Expand" : "Minimize"}
             >
@@ -479,14 +531,20 @@ const DraggableChatWidget = ({ onClose }: DraggableChatWidgetProps) => {
               )}
             </button>
             <button
-              onClick={() => setPosition({ x: 24, y: 24 })}
+              onClick={toggleMaximize}
+              onMouseDown={preventHeaderDrag}
               className="p-1.5 hover:bg-white/20 rounded-lg transition-colors"
-              title="Reset position"
+              title={isMaximized ? "Restore size" : "Maximize"}
             >
-              <Maximize2 className="w-4 h-4 text-white" />
+              {isMaximized ? (
+                <Minimize2 className="w-4 h-4 text-white" />
+              ) : (
+                <Maximize2 className="w-4 h-4 text-white" />
+              )}
             </button>
             <button
               onClick={onClose}
+              onMouseDown={preventHeaderDrag}
               className="p-1.5 hover:bg-red-500/50 rounded-lg transition-colors"
               title="Close chat"
             >

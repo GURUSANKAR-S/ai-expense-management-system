@@ -3,6 +3,17 @@ import { getDb } from "../db/index.js";
 import { AuthRequest, authenticate } from "../middleware/auth.js";
 
 const router = Router();
+type SqlCell = string | number | null | Uint8Array;
+type SqlRow = SqlCell[];
+
+const toNumber = (value: SqlCell | undefined): number => {
+  if (typeof value === "number") return value;
+  if (typeof value === "string") {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+  return 0;
+};
 
 // Get spending summary
 router.get("/summary", authenticate, (req: AuthRequest, res: Response) => {
@@ -31,25 +42,25 @@ router.get("/summary", authenticate, (req: AuthRequest, res: Response) => {
     const currentMonthResult = db.exec(
       `SELECT COALESCE(SUM(amount), 0) as total FROM expenses WHERE user_id = ${userId} AND date >= '${currentMonthStart}' AND date <= '${currentMonthEnd}'`,
     );
-    const currentMonthTotal = currentMonthResult[0]?.values[0]?.[0] || 0;
+    const currentMonthTotal = toNumber(currentMonthResult[0]?.values[0]?.[0]);
 
     // Last month total
     const lastMonthResult = db.exec(
       `SELECT COALESCE(SUM(amount), 0) as total FROM expenses WHERE user_id = ${userId} AND date >= '${lastMonthStart}' AND date <= '${lastMonthEnd}'`,
     );
-    const lastMonthTotal = lastMonthResult[0]?.values[0]?.[0] || 0;
+    const lastMonthTotal = toNumber(lastMonthResult[0]?.values[0]?.[0]);
 
     // Total all time
     const totalResult = db.exec(
       `SELECT COALESCE(SUM(amount), 0) as total FROM expenses WHERE user_id = ${userId}`,
     );
-    const totalAllTime = totalResult[0]?.values[0]?.[0] || 0;
+    const totalAllTime = toNumber(totalResult[0]?.values[0]?.[0]);
 
     // Expense count
     const countResult = db.exec(
       `SELECT COUNT(*) as count FROM expenses WHERE user_id = ${userId}`,
     );
-    const expenseCount = countResult[0]?.values[0]?.[0] || 0;
+    const expenseCount = toNumber(countResult[0]?.values[0]?.[0]);
 
     // Calculate percentage change
     const percentChange =
@@ -96,9 +107,9 @@ router.get("/by-category", authenticate, (req: AuthRequest, res: Response) => {
       return res.json({ categories: [] });
     }
 
-    const categories = result[0].values.map((row: any) => ({
+    const categories = result[0].values.map((row: SqlRow) => ({
       category: row[0],
-      total: row[1],
+      total: toNumber(row[1]),
     }));
 
     res.json({ categories });
@@ -129,9 +140,9 @@ router.get("/by-month", authenticate, (req: AuthRequest, res: Response) => {
       return res.json({ months: [] });
     }
 
-    const monthsData = result[0].values.map((row: any) => ({
+    const monthsData = result[0].values.map((row: SqlRow) => ({
       month: row[0],
-      total: row[1],
+      total: toNumber(row[1]),
     }));
 
     res.json({ months: monthsData });
@@ -162,9 +173,9 @@ router.get("/trends", authenticate, (req: AuthRequest, res: Response) => {
       return res.json({ trends: [] });
     }
 
-    const trends = result[0].values.map((row: any) => ({
+    const trends = result[0].values.map((row: SqlRow) => ({
       date: row[0],
-      total: row[1],
+      total: toNumber(row[1]),
     }));
 
     res.json({ trends });
@@ -189,8 +200,8 @@ router.get("/recent", authenticate, (req: AuthRequest, res: Response) => {
     }
 
     const columns = result[0].columns;
-    const expenses = result[0].values.map((row: any) => {
-      const expense: any = {};
+    const expenses = result[0].values.map((row: SqlRow) => {
+      const expense: Record<string, SqlCell> = {};
       columns.forEach((col: string, i: number) => {
         expense[col] = row[i];
       });
@@ -232,8 +243,8 @@ router.get(
       }
 
       const budgetColumns = budgetsResult[0].columns;
-      const budgets = budgetsResult[0].values.map((row: any) => {
-        const budget: any = {};
+      const budgets = budgetsResult[0].values.map((row: SqlRow) => {
+        const budget: Record<string, SqlCell> = {};
         budgetColumns.forEach((col: string, i: number) => {
           budget[col] = row[i];
         });
@@ -241,7 +252,7 @@ router.get(
       });
 
       // Get spending for each budget
-      const budgetStatuses = budgets.map((budget: any) => {
+      const budgetStatuses = budgets.map((budget) => {
         let spent = 0;
 
         if (budget.category === "all" || !budget.category) {
@@ -249,17 +260,18 @@ router.get(
           const spentResult = db.exec(
             `SELECT COALESCE(SUM(amount), 0) as total FROM expenses WHERE user_id = ${userId} AND date >= '${currentMonthStart}' AND date <= '${currentMonthEnd}'`,
           );
-          spent = spentResult[0]?.values[0]?.[0] || 0;
+          spent = toNumber(spentResult[0]?.values[0]?.[0]);
         } else {
           // Category-specific budget
           const spentResult = db.exec(
             `SELECT COALESCE(SUM(amount), 0) as total FROM expenses WHERE user_id = ${userId} AND category = '${budget.category}' AND date >= '${currentMonthStart}' AND date <= '${currentMonthEnd}'`,
           );
-          spent = spentResult[0]?.values[0]?.[0] || 0;
+          spent = toNumber(spentResult[0]?.values[0]?.[0]);
         }
 
-        const percentage = (spent / budget.amount) * 100;
-        const remaining = budget.amount - spent;
+        const budgetAmount = toNumber(budget.amount);
+        const percentage = budgetAmount > 0 ? (spent / budgetAmount) * 100 : 0;
+        const remaining = budgetAmount - spent;
 
         return {
           ...budget,

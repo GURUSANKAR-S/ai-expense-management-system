@@ -3,6 +3,7 @@ import { getDb, saveDatabase } from "../db/index.js";
 import { AuthRequest, authenticate } from "../middleware/auth.js";
 
 const router = Router();
+type SqlRow = (string | number | null | Uint8Array)[];
 
 // Get all expenses with filters
 router.get("/", authenticate, (req: AuthRequest, res: Response) => {
@@ -76,9 +77,9 @@ router.get("/", authenticate, (req: AuthRequest, res: Response) => {
     }
 
     const columns = result[0].columns;
-    const expenses = result[0].values.map((row) => {
-      const expense: any = {};
-      columns.forEach((col, i) => {
+    const expenses = result[0].values.map((row: SqlRow) => {
+      const expense: Record<string, string | number | null | Uint8Array> = {};
+      columns.forEach((col: string, i: number) => {
         expense[col] = row[i];
       });
       return expense;
@@ -124,8 +125,8 @@ router.get("/:id", authenticate, (req: AuthRequest, res: Response) => {
     }
 
     const columns = result[0].columns;
-    const expense: any = {};
-    result[0].values[0].forEach((value, i) => {
+    const expense: Record<string, string | number | null | Uint8Array> = {};
+    result[0].values[0].forEach((value: string | number | null | Uint8Array, i: number) => {
       expense[columns[i]] = value;
     });
 
@@ -241,29 +242,6 @@ router.put("/:id", authenticate, (req: AuthRequest, res: Response) => {
   }
 });
 
-// Delete expense
-router.delete("/:id", authenticate, (req: AuthRequest, res: Response) => {
-  try {
-    const db = getDb();
-
-    // Check if expense exists and belongs to user
-    const checkResult = db.exec(
-      `SELECT id FROM expenses WHERE id = ${req.params.id} AND user_id = ${req.userId}`,
-    );
-    if (checkResult.length === 0 || checkResult[0].values.length === 0) {
-      return res.status(404).json({ error: "Expense not found" });
-    }
-
-    db.run(`DELETE FROM expenses WHERE id = ?`, [req.params.id]);
-    saveDatabase();
-
-    res.json({ message: "Expense deleted successfully" });
-  } catch (error) {
-    console.error("Delete expense error:", error);
-    res.status(500).json({ error: "Failed to delete expense" });
-  }
-});
-
 // Bulk delete expenses
 router.delete(
   "/bulk/delete",
@@ -292,5 +270,28 @@ router.delete(
     }
   },
 );
+
+// Delete expense
+router.delete("/:id", authenticate, (req: AuthRequest, res: Response) => {
+  try {
+    const db = getDb();
+
+    // Check if expense exists and belongs to user
+    const checkResult = db.exec(
+      `SELECT id FROM expenses WHERE id = ${req.params.id} AND user_id = ${req.userId}`,
+    );
+    if (checkResult.length === 0 || checkResult[0].values.length === 0) {
+      return res.status(404).json({ error: "Expense not found" });
+    }
+
+    db.run(`DELETE FROM expenses WHERE id = ?`, [req.params.id]);
+    saveDatabase();
+
+    res.json({ message: "Expense deleted successfully" });
+  } catch (error) {
+    console.error("Delete expense error:", error);
+    res.status(500).json({ error: "Failed to delete expense" });
+  }
+});
 
 export default router;

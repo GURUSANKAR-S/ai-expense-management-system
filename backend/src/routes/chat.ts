@@ -4,6 +4,16 @@ import { getDb, saveDatabase } from "../db/index.js";
 import { AuthRequest, authenticate } from "../middleware/auth.js";
 
 const router = Router();
+type SqlCell = string | number | null | Uint8Array;
+
+const toNumber = (value: SqlCell | undefined): number => {
+  if (typeof value === "number") return value;
+  if (typeof value === "string") {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+  return 0;
+};
 
 // Initialize OpenAI
 const openai = new OpenAI({
@@ -542,11 +552,12 @@ const executeTool = async (
           const spentResult = db.exec(
             `SELECT COALESCE(SUM(amount), 0) as total FROM expenses WHERE user_id = ${userId} AND date >= '${currentMonthStart}' AND date <= '${currentMonthEnd}'${budget.category && budget.category !== "all" ? ` AND category = '${budget.category}'` : ""}`,
           );
-          const spent = spentResult[0]?.values[0]?.[0] || 0;
+          const spent = toNumber(spentResult[0]?.values[0]?.[0] as SqlCell | undefined);
+          const budgetAmount = toNumber(budget.amount as SqlCell | undefined);
           return {
             ...budget,
             spent,
-            percentage: (spent / budget.amount) * 100,
+            percentage: budgetAmount > 0 ? (spent / budgetAmount) * 100 : 0,
           };
         });
         return { budgets: budgetStatuses };

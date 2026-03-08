@@ -3,6 +3,7 @@ import { getDb, saveDatabase } from "../db/index.js";
 import { AuthRequest, authenticate } from "../middleware/auth.js";
 
 const router = Router();
+type SqlRow = (string | number | null | Uint8Array)[];
 
 // Get all budgets
 router.get("/", authenticate, (req: AuthRequest, res: Response) => {
@@ -17,9 +18,9 @@ router.get("/", authenticate, (req: AuthRequest, res: Response) => {
     }
 
     const columns = result[0].columns;
-    const budgets = result[0].values.map((row) => {
-      const budget: any = {};
-      columns.forEach((col, i) => {
+    const budgets = result[0].values.map((row: SqlRow) => {
+      const budget: Record<string, string | number | null | Uint8Array> = {};
+      columns.forEach((col: string, i: number) => {
         budget[col] = row[i];
       });
       return budget;
