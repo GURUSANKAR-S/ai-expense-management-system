@@ -75,12 +75,12 @@ const Layout = () => {
 
     document.addEventListener("click", handleClickOutside);
     return () => document.removeEventListener("click", handleClickOutside);
-    }, []);
-  
-    const toggleTheme = (newTheme: string) => {
-      setTheme(newTheme);
-      setShowSettings(false);
-    };
+  }, []);
+
+  const toggleTheme = (newTheme: string) => {
+    setTheme(newTheme);
+    setShowSettings(false);
+  };
 
   const navItems = [
     { path: "/", icon: LayoutDashboard, label: "Dashboard" },
@@ -554,9 +554,7 @@ const DraggableChatWidget = ({ onClose }: DraggableChatWidgetProps) => {
         </div>
 
         {/* Chat Content */}
-        {!isMinimized && (
-          <ChatContent height={size.height - 52} />
-        )}
+        {!isMinimized && <ChatContent height={size.height - 52} />}
       </div>
 
       {/* Resize Handle */}
